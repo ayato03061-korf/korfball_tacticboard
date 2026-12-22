@@ -2,6 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1043,25 +1046,18 @@ document.querySelectorAll('.goal-hit').forEach(el => {
 });
 window.addEventListener('load', () => setTimeout(resizeCanvas, 300));
 
-// ========== PWA: SERVICE WORKER (インライン登録) ==========
-if ('serviceWorker' in navigator) {
-  const swCode = `
-const CACHE = 'korfball-v1';
-self.addEventListener('install', e => {
-  self.skipWaiting();
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(clients.claim());
-});
-self.addEventListener('fetch', e => {
-  e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).catch(() => new Response('', {status: 408})))
-  );
-});
-  `;
-  const swBlob = new Blob([swCode], {type: 'application/javascript'});
-  const swURL = URL.createObjectURL(swBlob);
-  navigator.serviceWorker.register(swURL).catch(() => {});
+// ========== 古いキャッシュ対策 ==========
+// 以前の版が登録した Service Worker / Cache Storage が残っていると
+// 更新後も古い画面が出続けるため、起動時に掃除する
+if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+  navigator.serviceWorker.getRegistrations()
+    .then(regs => regs.forEach(reg => reg.unregister()))
+    .catch(() => {});
+}
+if (window.caches && caches.keys) {
+  caches.keys()
+    .then(keys => keys.forEach(key => caches.delete(key)))
+    .catch(() => {});
 }
 </script>
 </body>
