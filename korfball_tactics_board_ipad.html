@@ -164,18 +164,22 @@ document.currentScript.insertAdjacentElement('afterend', link);
   /* ===== LEGEND ===== */
   #legend {
     position: absolute;
-    bottom: 10px;
-    right: 10px;
-    background: rgba(22,33,62,0.9);
+    bottom: 8px;
+    right: 8px;
+    background: rgba(22,33,62,0.85);
     border: 1px solid #333;
     border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 0.65rem;
-    line-height: 1.8;
-    pointer-events: none;
+    padding: 5px 7px;
+    font-size: 0.56rem;
+    line-height: 1.55;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
   }
-  .legend-row { display: flex; align-items: center; gap: 5px; }
-  .legend-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  #legend.collapsed .legend-row,
+  #legend.collapsed .legend-hint { display: none; }
+  .legend-row { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
   /* ===== RECORDING INDICATOR ===== */
   #rec-indicator {
@@ -236,6 +240,8 @@ document.currentScript.insertAdjacentElement('afterend', link);
           <rect width="20" height="20" fill="#2d6a2d"/>
           <rect width="10" height="20" fill="#327032" opacity="0.5"/>
         </pattern>
+        <!-- ボール柄 (濃い紫に大きな黄色い円) のクリップ -->
+        <clipPath id="ball-clip"><circle cx="0" cy="0" r="8"/></clipPath>
       </defs>
 
       <!-- ===================== FULL COURT ===================== -->
@@ -260,13 +266,16 @@ document.currentScript.insertAdjacentElement('afterend', link);
         <line x1="20" y1="300" x2="380" y2="300" stroke="white" stroke-width="2"/>
 
         <!-- 上ゴール (cy=104, エンドラインから9m) -->
-        <circle cx="200" cy="127" r="23" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
-        <circle cx="200" cy="104" r="23" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+        <!-- ペナルティエリア: 後方の半円+平行線+前方の半円、内側はフリーパス円の弧 -->
+        <path d="M177,104 A23,23 0 0 1 223,104 L223,127 A23,23 0 0 1 177,127 Z" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+        <path d="M177,127 A23,23 0 0 1 223,127" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+        <line x1="194" y1="127" x2="206" y2="127" stroke="#facc15" stroke-width="2.5" opacity="0.9"/>
         <circle cx="200" cy="104" r="9" fill="#facc15" stroke="#facc15" stroke-width="2"/>
 
         <!-- 下ゴール (cy=496, エンドラインから9m) -->
-        <circle cx="200" cy="473" r="23" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
-        <circle cx="200" cy="496" r="23" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+        <path d="M177,473 A23,23 0 0 1 223,473 L223,496 A23,23 0 0 1 177,496 Z" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+        <path d="M177,473 A23,23 0 0 0 223,473" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+        <line x1="194" y1="473" x2="206" y2="473" stroke="#facc15" stroke-width="2.5" opacity="0.9"/>
         <circle cx="200" cy="496" r="9" fill="#facc15" stroke="#facc15" stroke-width="2"/>
       </g>
 
@@ -294,6 +303,12 @@ document.currentScript.insertAdjacentElement('afterend', link);
         <circle cx="200" cy="430" r="13" fill="#facc15" stroke="#facc15" stroke-width="2"/>
       </g>
 
+      <!-- GOAL TAP AREA (ゴールタップでシュート) -->
+      <g id="goal-hit-layer">
+        <circle class="goal-hit" data-goal="top" cx="200" cy="104" r="26" fill="transparent" pointer-events="all" style="cursor:pointer"/>
+        <circle class="goal-hit" data-goal="bottom" cx="200" cy="496" r="26" fill="transparent" pointer-events="all" style="cursor:pointer"/>
+      </g>
+
       <!-- PIECES LAYER -->
       <g id="pieces-layer"></g>
     </svg>
@@ -311,14 +326,15 @@ document.currentScript.insertAdjacentElement('afterend', link);
 
 <!-- Legend -->
 <div id="legend">
-  <div style="font-weight:700;margin-bottom:4px;font-size:0.7rem;">凡例</div>
+  <div style="font-weight:700;font-size:0.6rem;">凡例 ▾</div>
   <div class="legend-row"><span class="legend-dot" style="background:#22c55e;border:2px solid white"></span>Home 女 (F)</div>
   <div class="legend-row"><span class="legend-dot" style="background:#16a34a;border:2px solid white"></span>Home 男 (M)</div>
   <div class="legend-row"><span class="legend-dot" style="background:#f87171;border:2px solid white"></span>Away 女 (F)</div>
   <div class="legend-row"><span class="legend-dot" style="background:#dc2626;border:2px solid white"></span>Away 男 (M)</div>
-  <div class="legend-row"><span class="legend-dot" style="background:#facc15;border:3px solid #2563eb"></span>ボール</div>
+  <div class="legend-row"><span class="legend-dot" style="background-color:#3b1d8f;background-image:radial-gradient(circle at 50% 55%,#f7d117 26%,transparent 27%),radial-gradient(circle at 15% 15%,#f7d117 22%,transparent 23%),radial-gradient(circle at 85% 15%,#f7d117 22%,transparent 23%),radial-gradient(circle at 15% 90%,#f7d117 22%,transparent 23%),radial-gradient(circle at 85% 90%,#f7d117 22%,transparent 23%);border:2px solid #1e0f4d"></span>ボール</div>
   <div class="legend-row"><span class="legend-dot" style="background:#facc15;border:2px solid #facc15"></span>ゴール</div>
   <div class="legend-row"><span style="display:inline-block;width:22px;height:2px;background:#facc15;border-radius:1px;opacity:0.9"></span>2.5mライン</div>
+  <div class="legend-hint" style="margin-top:3px;">駒タップ=パス / ゴールタップ=シュート</div>
 </div>
 
 <script>
@@ -405,6 +421,162 @@ const COLORS = {
 // Current piece positions (x,y in SVG viewBox coords)
 let piecePositions = {};
 
+// ========== PASS / STEP BACK / SHOOT ==========
+const GOALS = { top: {x:200, y:104}, bottom: {x:200, y:496} };
+const STEP_BACK_DISTANCE = 22;   // パスを受けた駒が下がる距離 (SVG座標)
+const BALL_HOLD_OFFSET = 14;     // 保持中、ボールを駒のゴール側に置く距離
+let ballHolderId = null;         // ボールを持っている駒のid
+let ballRotation = 0;            // ボール柄の回転角 (パス/シュートで回る)
+let ballAnimating = false;
+let ballAnimToken = 0;
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+function easeInOut(t) { return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2; }
+function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+
+function nearestGoal(pos) {
+  const dTop = Math.hypot(pos.x - GOALS.top.x, pos.y - GOALS.top.y);
+  const dBottom = Math.hypot(pos.x - GOALS.bottom.x, pos.y - GOALS.bottom.y);
+  return dTop <= dBottom ? GOALS.top : GOALS.bottom;
+}
+
+// ボールは保持者のゴール側に置く (ラベルが隠れないように)
+function holdOffsetFor(pos) {
+  const goal = nearestGoal(pos);
+  const dx = goal.x - pos.x, dy = goal.y - pos.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return {x: 0, y: -BALL_HOLD_OFFSET};
+  return {x: dx / len * BALL_HOLD_OFFSET, y: dy / len * BALL_HOLD_OFFSET};
+}
+
+function setPiecePos(id, x, y, scale) {
+  piecePositions[id] = {x: x, y: y};
+  const el = document.querySelector(`.piece[data-id="${id}"]`);
+  if (el) {
+    el.setAttribute('transform', `translate(${x},${y})`
+      + (scale && scale !== 1 ? ` scale(${scale})` : '')
+      + (id === 'ball' && ballRotation ? ` rotate(${ballRotation})` : ''));
+  }
+}
+
+function cancelBallAnimation() {
+  ballAnimToken++;
+  ballAnimating = false;
+}
+
+function animateValue(duration, onUpdate, onDone) {
+  const token = ++ballAnimToken;
+  ballAnimating = true;
+  const start = performance.now();
+  function frame(now) {
+    if (token !== ballAnimToken) return; // キャンセル済み
+    const t = Math.min(1, (now - start) / duration);
+    onUpdate(t);
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      ballAnimating = false;
+      if (onDone) onDone();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function updateBallHolderFromPosition() {
+  const ball = piecePositions['ball'];
+  let best = null, bestDist = 36;
+  Object.keys(piecePositions).forEach(id => {
+    if (id === 'ball') return;
+    const p = piecePositions[id];
+    const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+    if (d < bestDist) { bestDist = d; best = id; }
+  });
+  ballHolderId = best;
+}
+
+// 駒タップ: ボール保持者からその駒へパス。受けた駒はゴールから離れる方向へ1歩下がる
+function passBallTo(receiverId) {
+  if (drawMode || ballAnimating || receiverId === 'ball' || receiverId === ballHolderId) return;
+  const receiver = piecePositions[receiverId];
+  if (!receiver) return;
+  const start = {x: piecePositions['ball'].x, y: piecePositions['ball'].y};
+  const offset = holdOffsetFor(receiver);
+  const target = {x: receiver.x + offset.x, y: receiver.y + offset.y};
+  const dist = Math.hypot(target.x - start.x, target.y - start.y);
+  const duration = clamp(dist * 1.6, 320, 750);
+  const rotStart = ballRotation;
+  animateValue(duration, t => {
+    const e = easeInOut(t);
+    ballRotation = rotStart + e * 180;
+    setPiecePos('ball',
+      start.x + (target.x - start.x) * e,
+      start.y + (target.y - start.y) * e,
+      1 + Math.sin(e * Math.PI) * 0.35);
+  }, () => {
+    ballHolderId = receiverId;
+    stepBackReceiver(receiverId, offset);
+  });
+}
+
+function stepBackReceiver(receiverId, offset) {
+  const pos = piecePositions[receiverId];
+  if (!pos) return;
+  const goal = nearestGoal(pos);
+  let dx = pos.x - goal.x, dy = pos.y - goal.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) { dx = 0; dy = pos.y < 300 ? 1 : -1; }
+  else { dx /= len; dy /= len; }
+  const maxY = courtMode === 'half' ? 290 : 570;
+  const target = {
+    x: clamp(pos.x + dx * STEP_BACK_DISTANCE, 30, 370),
+    y: clamp(pos.y + dy * STEP_BACK_DISTANCE, 30, maxY)
+  };
+  const ballStart = {x: piecePositions['ball'].x, y: piecePositions['ball'].y};
+  const ballTarget = {x: target.x + offset.x, y: target.y + offset.y};
+  animateValue(320, t => {
+    const e = easeOut(t);
+    setPiecePos(receiverId,
+      pos.x + (target.x - pos.x) * e,
+      pos.y + (target.y - pos.y) * e);
+    setPiecePos('ball',
+      ballStart.x + (ballTarget.x - ballStart.x) * e,
+      ballStart.y + (ballTarget.y - ballStart.y) * e);
+  }, () => { ballHolderId = receiverId; });
+}
+
+// ゴールタップ: ボール保持者からそのゴールへシュート
+function shootAtGoal(goal) {
+  if (drawMode || ballAnimating) return;
+  const start = {x: piecePositions['ball'].x, y: piecePositions['ball'].y};
+  const dist = Math.hypot(goal.x - start.x, goal.y - start.y);
+  if (dist < 20) return; // すでにゴール際にある場合は何もしない
+  const duration = clamp(dist * 1.8, 450, 900);
+  const rotStart = ballRotation;
+  animateValue(duration, t => {
+    const e = easeInOut(t);
+    ballRotation = rotStart + e * 270;
+    setPiecePos('ball',
+      start.x + (goal.x - start.x) * e,
+      start.y + (goal.y - start.y) * e,
+      1 + Math.sin(e * Math.PI) * 0.7 - e * 0.3);
+  }, () => {
+    // ゴールを通ったあと、シューター側へ少し落ちる
+    const dx = start.x - goal.x, dy = start.y - goal.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const drop = {
+      x: clamp(goal.x + dx / len * 18, 28, 372),
+      y: clamp(goal.y + dy / len * 18, 28, 572)
+    };
+    animateValue(260, t => {
+      const e = easeOut(t);
+      setPiecePos('ball',
+        goal.x + (drop.x - goal.x) * e,
+        goal.y + (drop.y - goal.y) * e,
+        0.7 + e * 0.3);
+    }, () => { ballHolderId = null; });
+  });
+}
+
 function getDefaultPositions() {
   const defs = courtMode === 'full' ? PIECE_DEFS_FULL : PIECE_DEFS_HALF;
   const pos = {};
@@ -457,12 +629,42 @@ function renderPieces() {
   bg.setAttribute('data-id', 'ball');
   bg.setAttribute('transform', `translate(${ballPos.x},${ballPos.y})`);
 
+  // 実物ボール柄: 濃い紫の地に大きな黄色い円パッチ
   const bc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
   bc.setAttribute('r', '8');
-  bc.setAttribute('fill', '#facc15');
-  bc.setAttribute('stroke', '#2563eb');
-  bc.setAttribute('stroke-width', '2.5');
+  bc.setAttribute('fill', '#3b1d8f');
   bg.appendChild(bc);
+
+  const patches = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  patches.setAttribute('clip-path', 'url(#ball-clip)');
+  [[0, 0.8, 3.4], [-5, -4.2, 3.1], [5, -4.2, 3.1], [-5, 5.2, 3.1], [5, 5.2, 3.1], [0, -7.4, 2.7]].forEach(([cx, cy, r]) => {
+    const patch = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    patch.setAttribute('cx', cx);
+    patch.setAttribute('cy', cy);
+    patch.setAttribute('r', r);
+    patch.setAttribute('fill', '#f7d117');
+    patch.setAttribute('stroke', 'rgba(30,15,77,0.45)');
+    patch.setAttribute('stroke-width', '0.4');
+    patches.appendChild(patch);
+  });
+  // つや
+  const shine = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+  shine.setAttribute('cx', '-3');
+  shine.setAttribute('cy', '-3.6');
+  shine.setAttribute('rx', '2.6');
+  shine.setAttribute('ry', '1.6');
+  shine.setAttribute('fill', '#ffffff');
+  shine.setAttribute('opacity', '0.18');
+  shine.setAttribute('transform', 'rotate(-30 -3 -3.6)');
+  patches.appendChild(shine);
+  bg.appendChild(patches);
+
+  const outline = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  outline.setAttribute('r', '8');
+  outline.setAttribute('fill', 'none');
+  outline.setAttribute('stroke', '#1e0f4d');
+  outline.setAttribute('stroke-width', '1');
+  bg.appendChild(outline);
 
   makeDraggable(bg);
   layer.appendChild(bg);
@@ -476,8 +678,11 @@ function renderPieces() {
 }
 
 function resetPieces() {
+  cancelBallAnimation();
+  ballRotation = 0;
   piecePositions = getDefaultPositions();
   renderPieces();
+  updateBallHolderFromPosition();
 }
 
 // ========== DRAGGING ==========
@@ -490,27 +695,53 @@ function getSVGPoint(svg, clientX, clientY) {
 function makeDraggable(el) {
   const svg = document.getElementById('court-svg');
   let startX, startY, origX, origY;
+  let startClientX, startClientY, startTime, ballOrig;
   let active = false;
+  let moved = false;
 
   function onStart(cx, cy) {
-    if (drawMode) return;
+    if (drawMode || ballAnimating) return;
     active = true;
+    moved = false;
+    startClientX = cx; startClientY = cy;
+    startTime = performance.now();
     const pt = getSVGPoint(svg, cx, cy);
     startX = pt.x; startY = pt.y;
     const t = el.getAttribute('transform');
     const m = t.match(/translate\(([^,]+),([^)]+)\)/);
     origX = parseFloat(m[1]); origY = parseFloat(m[2]);
+    // ボール保持者を動かすときはボールも一緒に動く
+    const id = el.getAttribute('data-id');
+    ballOrig = (id !== 'ball' && id === ballHolderId)
+      ? {x: piecePositions['ball'].x, y: piecePositions['ball'].y}
+      : null;
     el.style.zIndex = 999;
   }
   function onMove(cx, cy) {
     if (!active) return;
+    if (Math.hypot(cx - startClientX, cy - startClientY) > 8) moved = true;
+    if (!moved) return; // タップ判定の範囲内は動かさない
     const pt = getSVGPoint(svg, cx, cy);
     const nx = origX + (pt.x - startX);
     const ny = origY + (pt.y - startY);
     el.setAttribute('transform', `translate(${nx},${ny})`);
     piecePositions[el.getAttribute('data-id')] = {x: nx, y: ny};
+    if (ballOrig) {
+      setPiecePos('ball', ballOrig.x + (pt.x - startX), ballOrig.y + (pt.y - startY));
+    }
   }
-  function onEnd() { active = false; }
+  function onEnd() {
+    if (!active) return;
+    active = false;
+    const id = el.getAttribute('data-id');
+    if (!moved && performance.now() - startTime < 800) {
+      // タップ: その駒へパス (ボール自体のタップは何もしない)
+      if (id !== 'ball') passBallTo(id);
+    } else if (id === 'ball') {
+      // ボールを手で置いたら、近くの駒が保持者になる
+      updateBallHolderFromPosition();
+    }
+  }
 
   el.addEventListener('mousedown', e => { e.preventDefault(); onStart(e.clientX, e.clientY); });
   window.addEventListener('mousemove', e => { if (active) onMove(e.clientX, e.clientY); });
@@ -537,8 +768,11 @@ function setCourtMode(mode) {
   }
   document.getElementById('btn-full').classList.toggle('active', mode==='full');
   document.getElementById('btn-half').classList.toggle('active', mode==='half');
+  cancelBallAnimation();
+  ballRotation = 0;
   piecePositions = getDefaultPositions();
   renderPieces();
+  updateBallHolderFromPosition();
   resizeCanvas();
   clearDraw();
 }
@@ -791,6 +1025,22 @@ function toggleAway() {
 
 piecePositions = getDefaultPositions();
 renderPieces();
+updateBallHolderFromPosition();
+
+// 凡例はタップで開閉 (小さい画面では最初から閉じておく)
+const legendEl = document.getElementById('legend');
+if (legendEl) {
+  if (window.innerWidth < 600) legendEl.classList.add('collapsed');
+  legendEl.addEventListener('click', () => legendEl.classList.toggle('collapsed'));
+}
+
+// ゴールタップでシュート
+document.querySelectorAll('.goal-hit').forEach(el => {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    shootAtGoal(GOALS[el.getAttribute('data-goal')]);
+  });
+});
 window.addEventListener('load', () => setTimeout(resizeCanvas, 300));
 
 // ========== PWA: SERVICE WORKER (インライン登録) ==========
